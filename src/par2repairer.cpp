@@ -1727,6 +1727,10 @@ bool Par2Repairer::ScanDataFile(DiskFile                *diskfile,    // [in]
   // Which block do we expect to find first
   const VerificationHashEntry *nextentry = 0;
 
+  // The last checksum for which all blocks were already found.
+  // No checksum has more than 32 bits, so this means "none"
+  u64 usedcrc = ~(u64)0;
+
   // How far will we scan the file (1 byte at a time)
   // before skipping ahead looking for the next block
   u64 scandistance = std::min(skipleaway<<1, blocksize);
@@ -1755,15 +1759,18 @@ bool Par2Repairer::ScanDataFile(DiskFile                *diskfile,    // [in]
   // Whilst we have not reached the end of the file
   while (filechecksummer.Offset() < diskfile->FileSize())
   {
+    // Searching a damaged file can take long, so look at every step
+    if (cancelled) break;
+
     if (noiselevel > nlQuiet)
     {
       // Update progress indicator
       printprogress += filechecksummer.Offset() - oldoffset;
-      if (printprogress == blocksize || filechecksummer.ShortBlock())
+      // It can be more than one block, e.g. a few single steps and then a block
+      if (printprogress >= blocksize || filechecksummer.ShortBlock())
       {
         progress.Add(printprogress);
         printprogress = 0;
-        if (cancelled) break;
       }
       oldoffset = filechecksummer.Offset();
     }
@@ -1773,7 +1780,7 @@ bool Par2Repairer::ScanDataFile(DiskFile                *diskfile,    // [in]
     bool duplicate;
 
     // Look for a match
-    const VerificationHashEntry *currententry = verificationhashtable.FindMatch(nextentry, sourcefile, filechecksummer, duplicate);
+    const VerificationHashEntry *currententry = verificationhashtable.FindMatch(nextentry, sourcefile, filechecksummer, duplicate, usedcrc);
 
     // Did we find a match
     if (currententry != 0)
