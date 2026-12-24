@@ -1759,15 +1759,18 @@ bool Par2Repairer::ScanDataFile(DiskFile                *diskfile,    // [in]
   // Whilst we have not reached the end of the file
   while (filechecksummer.Offset() < diskfile->FileSize())
   {
+    // Searching a damaged file can take long, so look at every step
+    if (cancelled) break;
+
     if (noiselevel > nlQuiet)
     {
       // Update progress indicator
       printprogress += filechecksummer.Offset() - oldoffset;
-      if (printprogress == blocksize || filechecksummer.ShortBlock())
+      // It can be more than one block, e.g. a few single steps and then a block
+      if (printprogress >= blocksize || filechecksummer.ShortBlock())
       {
         progress.Add(printprogress);
         printprogress = 0;
-        if (cancelled) break;
       }
       oldoffset = filechecksummer.Offset();
     }
